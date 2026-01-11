@@ -1,0 +1,662 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{geometry}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows, positioning}
+
+\geometry{margin=2.5cm}
+
+% Configuration des listings pour le code
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2
+}
+\lstset{style=mystyle}
+
+\title{
+    \textbf{Documentation Technique du Service IA} \\
+    \Large Système d'Aide au Diagnostic pour le Suivi de Grossesse \\
+    \vspace{0.5cm}
+    \large Projet MaterniCare - Module ai-service
+}
+\author{Équipe de Développement}
+\date{Janvier 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Ce document présente de manière détaillée le développement complet du service d'intelligence artificielle (IA) pour le diagnostic médical de grossesse. Il couvre l'ensemble du processus, depuis la génération du jeu de données d'entraînement jusqu'au déploiement de l'API, en passant par le choix et l'implémentation du modèle de réseau de neurones convolutif (CNN). Le modèle atteint une précision de \textbf{97,33\%} sur le jeu de test.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=============================================================================
+\section{Introduction}
+%=============================================================================
+
+\subsection{Contexte du Projet}
+
+Le projet MaterniCare vise à améliorer le suivi des grossesses, particulièrement dans les zones rurales où l'accès aux soins médicaux est limité. Le module \texttt{ai-service} constitue le cœur de l'intelligence artificielle du système, fournissant :
+
+\begin{itemize}
+    \item Un diagnostic automatisé basé sur les paramètres physiologiques
+    \item Des recommandations cliniques personnalisées
+    \item Une explicabilité des prédictions via la méthode SHAP
+\end{itemize}
+
+\subsection{Objectifs du Service IA}
+
+\begin{enumerate}
+    \item Classifier les états de grossesse en 6 catégories diagnostiques
+    \item Atteindre une précision supérieure à 90\% pour garantir la fiabilité
+    \item Fournir des explications compréhensibles pour les médecins
+    \item Déployer une API REST accessible et performante
+\end{enumerate}
+
+\subsection{Classes de Diagnostic}
+
+Le modèle prédit l'une des six classes suivantes :
+
+\begin{table}[H]
+\centering
+\caption{Classes de diagnostic prédites par le modèle}
+\begin{tabular}{@{}clp{8cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Classe} & \textbf{Description} \\
+\midrule
+0 & \texttt{normal} & Grossesse se déroulant normalement \\
+1 & \texttt{pre\_eclampsie} & Hypertension gravidique avec risque de complications \\
+2 & \texttt{diabete\_gestationnel} & Diabète apparu pendant la grossesse \\
+3 & \texttt{infection} & Présence d'une infection (fièvre, tachycardie) \\
+4 & \texttt{souffrance\_foetale} & Détresse fœtale (bradycardie/tachycardie) \\
+5 & \texttt{travail\_premature} & Risque d'accouchement prématuré \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=============================================================================
+\section{Acquisition et Préparation des Données}
+%=============================================================================
+
+\subsection{Sources de Données Considérées}
+
+Plusieurs sources de données ont été identifiées pour l'entraînement du modèle :
+
+\subsubsection{Datasets Publics Disponibles}
+
+\begin{enumerate}
+    \item \textbf{Maternal Health Risk Dataset (Kaggle)} \\
+    URL : \url{https://www.kaggle.com/datasets/csafrit2/maternal-health-risk-data-set} \\
+    Contient : âge, pression artérielle, glycémie, température, fréquence cardiaque \\
+    Taille : environ 1000 échantillons
+    
+    \item \textbf{Fetal Health Classification Dataset (Kaggle)} \\
+    URL : \url{https://www.kaggle.com/datasets/andrewmvd/fetal-health-classification} \\
+    Contient : données de cardiotocogramme (CTG) \\
+    Taille : 2126 échantillons
+    
+    \item \textbf{UCI Maternal Health Risk} \\
+    URL : \url{https://archive.ics.uci.edu/dataset/863/maternal+health+risk} \\
+    Source académique avec structure similaire au dataset Kaggle
+\end{enumerate}
+
+\subsection{Génération du Dataset Synthétique}
+
+En raison des contraintes d'accès aux données réelles et pour garantir une distribution équilibrée des classes, nous avons opté pour la \textbf{génération de données synthétiques réalistes} basées sur les plages physiologiques médicales validées.
+
+\subsubsection{Variables d'Entrée (Features)}
+
+Le modèle utilise \textbf{6 variables d'entrée} :
+
+\begin{table}[H]
+\centering
+\caption{Variables d'entrée du modèle avec leurs plages normales}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+\textbf{Variable} & \textbf{Description} & \textbf{Plage Normale} & \textbf{Unité} \\
+\midrule
+\texttt{age\_patient} & Âge de la patiente & 18-35 & années \\
+\texttt{poids\_patient} & Poids corporel & 50-90 & kg \\
+\texttt{temperature} & Température corporelle & 36,5-37,5 & °C \\
+\texttt{pression\_arterielle\_systolique} & Pression systolique & 90-140 & mmHg \\
+\texttt{pression\_arterielle\_diastolique} & Pression diastolique & 60-90 & mmHg \\
+\texttt{frequence\_foetale} & Fréquence cardiaque fœtale & 110-160 & bpm \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Justification Médicale de l'Ajout de l'Âge Maternel}
+
+L'âge maternel constitue un facteur de risque majeur en obstétrique :
+
+\begin{itemize}
+    \item \textbf{< 18 ans} : Risque accru de travail prématuré, pré-éclampsie, retard de croissance intra-utérin
+    \item \textbf{18-35 ans} : Plage optimale avec risques minimaux
+    \item \textbf{> 35 ans} : Risque accru de diabète gestationnel, pré-éclampsie
+    \item \textbf{> 40 ans} : Risques fortement accrus pour toutes les complications
+\end{itemize}
+
+\subsubsection{Algorithme de Génération des Données}
+
+\begin{lstlisting}[language=Python, caption=Exemple de génération pour la classe pré-éclampsie]
+def generate_pre_eclampsia_case():
+    """Genere un cas de pre-eclampsie"""
+    # Age a risque: adolescente ou > 35 ans
+    age = np.random.choice([
+        np.random.randint(16, 20),   # Adolescente
+        np.random.randint(35, 45)    # Age avance
+    ])
+    return {
+        'age_patient': age,
+        'poids_patient': np.random.uniform(70, 100),
+        'temperature': np.random.uniform(36.8, 37.5),
+        'pression_arterielle_systolique': np.random.randint(140, 180),
+        'pression_arterielle_diastolique': np.random.randint(90, 115),
+        'frequence_foetale': np.random.randint(130, 165),
+        'classe': 'pre_eclampsie'
+    }
+\end{lstlisting}
+
+\subsection{Distribution du Dataset Final}
+
+\begin{table}[H]
+\centering
+\caption{Distribution des classes dans le dataset d'entraînement}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Classe} & \textbf{Échantillons} & \textbf{Pourcentage} & \textbf{Justification} \\
+\midrule
+\texttt{normal} & 900 & 30\% & Classe majoritaire attendue \\
+\texttt{pre\_eclampsie} & 540 & 18\% & Complication fréquente \\
+\texttt{diabete\_gestationnel} & 450 & 15\% & Prévalence croissante \\
+\texttt{souffrance\_foetale} & 390 & 13\% & Urgence obstétricale \\
+\texttt{infection} & 360 & 12\% & Détection précoce cruciale \\
+\texttt{travail\_premature} & 360 & 12\% & Prévention importante \\
+\midrule
+\textbf{Total} & \textbf{3000} & \textbf{100\%} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Prétraitement des Données}
+
+\subsubsection{Normalisation}
+
+Les données sont normalisées à l'aide d'un \texttt{StandardScaler} de scikit-learn :
+
+\begin{equation}
+x_{norm} = \frac{x - \mu}{\sigma}
+\end{equation}
+
+où $\mu$ est la moyenne et $\sigma$ l'écart-type calculés sur l'ensemble d'entraînement.
+
+\subsubsection{Division des Données}
+
+\begin{itemize}
+    \item \textbf{Entraînement} : 70\% (2100 échantillons)
+    \item \textbf{Validation} : 15\% (450 échantillons)
+    \item \textbf{Test} : 15\% (450 échantillons)
+\end{itemize}
+
+La stratification est appliquée pour maintenir la distribution des classes.
+
+%=============================================================================
+\section{Architecture du Modèle}
+%=============================================================================
+
+\subsection{Choix du Modèle : CNN 1D}
+
+Nous avons opté pour un \textbf{Réseau de Neurones Convolutif 1D (CNN 1D)} pour les raisons suivantes :
+
+\begin{enumerate}
+    \item \textbf{Extraction automatique des caractéristiques} : Les couches convolutives détectent les patterns locaux dans les données
+    \item \textbf{Robustesse au bruit} : Le pooling et la normalisation batch réduisent la sensibilité aux variations
+    \item \textbf{Efficacité computationnelle} : Architecture légère adaptée au déploiement temps réel
+    \item \textbf{Interprétabilité} : Compatible avec les méthodes d'explication comme SHAP
+\end{enumerate}
+
+\subsection{Architecture Détaillée}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=1.5cm,
+    layer/.style={rectangle, draw, fill=blue!20, minimum width=3cm, minimum height=0.8cm, align=center},
+    arrow/.style={->, thick}
+]
+    \node[layer, fill=green!20] (input) {Input Layer\\(6, 1)};
+    \node[layer, below of=input] (conv1) {Conv1D(32, kernel=2)\\+ BatchNorm + Dropout(0.2)};
+    \node[layer, below of=conv1] (conv2) {Conv1D(64, kernel=2)\\+ BatchNorm + Dropout(0.2)};
+    \node[layer, below of=conv2, fill=yellow!20] (pool) {GlobalAveragePooling1D};
+    \node[layer, below of=pool] (dense1) {Dense(128, ReLU)\\+ BatchNorm + Dropout(0.3)};
+    \node[layer, below of=dense1] (dense2) {Dense(64, ReLU)\\+ Dropout(0.2)};
+    \node[layer, below of=dense2, fill=red!20] (output) {Dense(6, Softmax)};
+    
+    \draw[arrow] (input) -- (conv1);
+    \draw[arrow] (conv1) -- (conv2);
+    \draw[arrow] (conv2) -- (pool);
+    \draw[arrow] (pool) -- (dense1);
+    \draw[arrow] (dense1) -- (dense2);
+    \draw[arrow] (dense2) -- (output);
+\end{tikzpicture}
+\caption{Architecture du CNN 1D pour le diagnostic}
+\end{figure}
+
+\subsection{Paramètres du Modèle}
+
+\begin{table}[H]
+\centering
+\caption{Configuration des hyperparamètres}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Paramètre} & \textbf{Valeur} \\
+\midrule
+Nombre total de paramètres & 22 118 \\
+Optimiseur & Adam \\
+Learning rate initial & 0.001 \\
+Fonction de perte & Categorical Cross-Entropy \\
+Taille de batch & 32 \\
+Nombre d'epochs maximum & 100 \\
+Early stopping patience & 15 \\
+Reduce LR patience & 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Implémentation TensorFlow/Keras}
+
+\begin{lstlisting}[language=Python, caption=Construction du modèle CNN]
+model = keras.Sequential([
+    layers.Input(shape=(6, 1)),  # 6 features
+    
+    # Couches convolutives
+    layers.Conv1D(filters=32, kernel_size=2, 
+                  activation='relu', padding='same'),
+    layers.BatchNormalization(),
+    layers.Dropout(0.2),
+    
+    layers.Conv1D(filters=64, kernel_size=2, 
+                  activation='relu', padding='same'),
+    layers.BatchNormalization(),
+    layers.Dropout(0.2),
+    
+    # Pooling global
+    layers.GlobalAveragePooling1D(),
+    
+    # Couches denses
+    layers.Dense(128, activation='relu'),
+    layers.BatchNormalization(),
+    layers.Dropout(0.3),
+    
+    layers.Dense(64, activation='relu'),
+    layers.Dropout(0.2),
+    
+    # Sortie (6 classes)
+    layers.Dense(6, activation='softmax')
+])
+
+model.compile(
+    optimizer=keras.optimizers.Adam(learning_rate=0.001),
+    loss='categorical_crossentropy',
+    metrics=['accuracy']
+)
+\end{lstlisting}
+
+%=============================================================================
+\section{Entraînement du Modèle}
+%=============================================================================
+
+\subsection{Processus d'Entraînement}
+
+L'entraînement utilise les techniques suivantes pour optimiser les performances :
+
+\subsubsection{Early Stopping}
+
+Arrêt de l'entraînement si la perte de validation ne s'améliore pas pendant 15 epochs consécutives, avec restauration des meilleurs poids.
+
+\subsubsection{Réduction Dynamique du Learning Rate}
+
+Réduction du learning rate par un facteur 0.5 si la perte de validation stagne pendant 5 epochs.
+
+\subsection{Résultats de l'Entraînement}
+
+\begin{table}[H]
+\centering
+\caption{Métriques de performance du modèle}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Métrique} & \textbf{Validation} & \textbf{Test} \\
+\midrule
+Accuracy & 98.00\% & \textbf{97.33\%} \\
+Loss & 0.0797 & 0.0600 \\
+Nombre d'epochs & \multicolumn{2}{c}{42} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Courbe d'Apprentissage}
+
+L'entraînement montre une convergence rapide :
+
+\begin{itemize}
+    \item Epoch 1 : Accuracy = 59.71\%
+    \item Epoch 10 : Accuracy = 94.00\%
+    \item Epoch 20 : Accuracy = 96.67\%
+    \item Epoch 42 (final) : Accuracy = 97.33\%
+\end{itemize}
+
+\subsection{Exemples de Prédictions}
+
+\begin{table}[H]
+\centering
+\caption{Exemples de prédictions sur le jeu de test}
+\begin{tabular}{@{}cllc@{}}
+\toprule
+\textbf{Âge} & \textbf{Classe Réelle} & \textbf{Prédiction} & \textbf{Confiance} \\
+\midrule
+33 & diabete\_gestationnel & diabete\_gestationnel & 99.34\% \\
+20 & infection & infection & 99.96\% \\
+22 & normal & normal & 99.95\% \\
+47 & travail\_premature & travail\_premature & 99.25\% \\
+18 & pre\_eclampsie & pre\_eclampsie & 99.98\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=============================================================================
+\section{Explicabilité du Modèle}
+%=============================================================================
+
+\subsection{Méthode SHAP}
+
+Le service utilise \textbf{SHAP (SHapley Additive exPlanations)} pour expliquer les prédictions. SHAP calcule la contribution de chaque variable à la prédiction finale.
+
+\subsubsection{Interprétation des Valeurs SHAP}
+
+\begin{itemize}
+    \item \textbf{Valeur positive} : La variable contribue à prédire la classe positive
+    \item \textbf{Valeur négative} : La variable contribue à prédire une autre classe
+    \item \textbf{Valeur absolue élevée} : Variable très influente sur cette prédiction
+\end{itemize}
+
+\subsection{Règles Cliniques}
+
+En complément de SHAP, un moteur de règles cliniques valide et enrichit les prédictions :
+
+\begin{lstlisting}[language=Python, caption=Exemple de règle clinique pour la pré-éclampsie]
+"pre_eclampsie": {
+    "conditions": [
+        lambda p: p["pression_arterielle_systolique"] >= 140,
+        lambda p: p["pression_arterielle_diastolique"] >= 90,
+        lambda p: p["age_patient"] > 35,
+    ],
+    "description": "Hypertension arterielle ou age maternel > 35 ans"
+}
+\end{lstlisting}
+
+%=============================================================================
+\section{Recommandations Cliniques}
+%=============================================================================
+
+Le système génère automatiquement des recommandations adaptées à chaque diagnostic et aux paramètres du patient.
+
+\subsection{Recommandations par Classe}
+
+\begin{table}[H]
+\centering
+\caption{Exemples de recommandations automatiques}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Classe} & \textbf{Catégorie} & \textbf{Recommandation} \\
+\midrule
+pre\_eclampsie & Urgence & Surveillance rapprochée de la PA \\
+& Examens & Bilan rénal et hépatique \\
+& Traitement & Traitement antihypertenseur \\
+\midrule
+infection & Urgence & Consultation médicale immédiate \\
+& Examens & Bilan infectieux (NFS, CRP, ECBU) \\
+\midrule
+souffrance\_foetale & Urgence & Monitoring fœtal continu \\
+& Examens & Échographie Doppler \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Recommandations Basées sur l'Âge}
+
+\begin{table}[H]
+\centering
+\caption{Recommandations spécifiques selon l'âge maternel}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Tranche d'Âge} & \textbf{Recommandation} \\
+\midrule
+< 18 ans & Suivi obstétrical renforcé + soutien psychosocial \\
+35-40 ans & Surveillance accrue diabète gestationnel et pré-éclampsie \\
+> 40 ans & Surveillance prénatale renforcée + amniocentèse recommandée \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=============================================================================
+\section{Déploiement de l'API}
+%=============================================================================
+
+\subsection{Architecture de l'API}
+
+L'API est développée avec \textbf{FastAPI} pour ses performances et sa documentation automatique.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=2cm,
+    box/.style={rectangle, draw, fill=blue!10, minimum width=3cm, minimum height=1cm, align=center},
+    arrow/.style={->, thick}
+]
+    \node[box, fill=green!20] (client) {Client\\(Frontend/Mobile)};
+    \node[box, right of=client, xshift=2cm] (api) {FastAPI\\Port 5000};
+    \node[box, right of=api, xshift=2cm, fill=yellow!20] (service) {Prediction\\Service};
+    \node[box, below of=service] (model) {CNN Model\\(TensorFlow)};
+    \node[box, left of=model, xshift=-2cm] (rules) {Clinical\\Rules Engine};
+    \node[box, below of=api] (shap) {SHAP\\Explainer};
+    
+    \draw[arrow] (client) -- (api);
+    \draw[arrow] (api) -- (service);
+    \draw[arrow] (service) -- (model);
+    \draw[arrow] (service) -- (rules);
+    \draw[arrow] (service) -- (shap);
+\end{tikzpicture}
+\caption{Architecture du service IA}
+\end{figure}
+
+\subsection{Endpoints de l'API}
+
+\begin{table}[H]
+\centering
+\caption{Endpoints REST disponibles}
+\begin{tabular}{@{}llp{6cm}@{}}
+\toprule
+\textbf{Méthode} & \textbf{Endpoint} & \textbf{Description} \\
+\midrule
+GET & \texttt{/} & Page d'accueil avec statut du service \\
+GET & \texttt{/health} & Vérification de l'état du service \\
+GET & \texttt{/model/info} & Informations sur le modèle chargé \\
+POST & \texttt{/predict} & Génère un diagnostic avec explications \\
+POST & \texttt{/explain} & Génère uniquement l'explication SHAP \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Format de Requête}
+
+\begin{lstlisting}[language=json, caption=Exemple de requête POST /predict]
+{
+    "parametres": {
+        "age_patient": 28,
+        "poids_patient": 68.5,
+        "temperature": 37.1,
+        "pression_arterielle_systolique": 118,
+        "pression_arterielle_diastolique": 75,
+        "frequence_foetale": 145
+    },
+    "include_explanation": true
+}
+\end{lstlisting}
+
+\subsection{Format de Réponse}
+
+\begin{lstlisting}[language=json, caption=Exemple de réponse]
+{
+    "classe_predite": "normal",
+    "score_confiance": 0.9999,
+    "probabilites": {
+        "normal": 0.9999,
+        "pre_eclampsie": 0.00002,
+        ...
+    },
+    "explication": {
+        "parametres_influents": [...],
+        "methode": "SHAP",
+        "base_value": 0.5
+    },
+    "recommandations": [
+        {
+            "categorie": "Suivi",
+            "description": "Continuer le suivi prenatal",
+            "priorite": "moyenne"
+        }
+    ]
+}
+\end{lstlisting}
+
+\subsection{Documentation Interactive}
+
+FastAPI génère automatiquement une documentation interactive accessible via :
+
+\begin{itemize}
+    \item \textbf{Swagger UI} : \url{http://localhost:5000/docs}
+    \item \textbf{ReDoc} : \url{http://localhost:5000/redoc}
+\end{itemize}
+
+\subsection{Démarrage du Service}
+
+\begin{lstlisting}[language=bash, caption=Commandes de démarrage]
+# Installation des dependances
+cd ai-service
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+
+# Entrainement du modele (optionnel)
+python train_model.py --source csv
+
+# Demarrage du service
+python -m uvicorn app.main:app --host 0.0.0.0 --port 5000
+\end{lstlisting}
+
+%=============================================================================
+\section{Structure du Projet}
+%=============================================================================
+
+\begin{lstlisting}[caption=Arborescence du module ai-service]
+ai-service/
+|-- app/
+|   |-- __init__.py
+|   |-- main.py                 # Point d'entree FastAPI
+|   |-- models/
+|   |   |-- cnn_model.py        # Definition du CNN
+|   |   |-- explainer.py        # SHAP explainer
+|   |-- schemas/
+|   |   |-- request.py          # Schemas de requete
+|   |   |-- response.py         # Schemas de reponse
+|   |-- services/
+|       |-- prediction.py       # Service de prediction
+|       |-- clinical_rules.py   # Moteur de regles cliniques
+|-- data/
+|   |-- maternal_health_synthetic.csv
+|   |-- maternal_health_test.csv
+|-- trained_models/
+|   |-- cnn_pregnancy_model.h5
+|   |-- scaler.pkl
+|-- train_model.py
+|-- generate_synthetic_data.py
+|-- requirements.txt
+|-- Dockerfile
+|-- README.md
+\end{lstlisting}
+
+%=============================================================================
+\section{Conclusion}
+%=============================================================================
+
+\subsection{Résumé des Réalisations}
+
+\begin{enumerate}
+    \item Développement d'un modèle CNN 1D avec \textbf{97,33\% de précision}
+    \item Intégration de l'âge maternel comme facteur de risque cliniquement pertinent
+    \item Implémentation d'un système d'explicabilité via SHAP
+    \item Déploiement d'une API REST performante avec documentation automatique
+    \item Génération de recommandations cliniques personnalisées
+\end{enumerate}
+
+\subsection{Perspectives d'Amélioration}
+
+\begin{itemize}
+    \item Entraînement sur des données cliniques réelles (datasets Kaggle/UCI)
+    \item Ajout de nouvelles variables (glycémie, IMC, antécédents)
+    \item Implémentation d'un modèle de séries temporelles pour suivre l'évolution
+    \item Validation clinique avec des médecins spécialistes
+\end{itemize}
+
+\subsection{Avertissement}
+
+\begin{quote}
+\textit{Ce système constitue un outil d'aide à la décision et ne remplace en aucun cas l'expertise médicale. Le médecin conserve la responsabilité finale du diagnostic et du traitement.}
+\end{quote}
+
+%=============================================================================
+\section*{Références}
+%=============================================================================
+
+\begin{enumerate}
+    \item Ahmed, M., Kashem, M. A., et al. (2020). Maternal Health Risk Data Set. UCI Machine Learning Repository.
+    \item Ayres-de-Campos, D., et al. (2000). Cardiotocography: Current Status and Future Directions.
+    \item Lundberg, S. M., \& Lee, S. I. (2017). A Unified Approach to Interpreting Model Predictions. NIPS.
+    \item TensorFlow Documentation. \url{https://www.tensorflow.org/}
+    \item FastAPI Documentation. \url{https://fastapi.tiangolo.com/}
+\end{enumerate}
+
+\end{document}

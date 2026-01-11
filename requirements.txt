@@ -1,0 +1,24 @@
+# FastAPI et serveur
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+pydantic==2.5.3
+python-multipart==0.0.6
+
+# Machine Learning
+tensorflow==2.15.0
+numpy==1.24.3
+pandas==2.1.4
+scikit-learn==1.4.0
+
+# Explicabilité (XAI)
+shap==0.44.1
+lime==0.2.0.1
+
+# Utilitaires
+python-dotenv==1.0.0
+requests==2.31.0
+
+# Tests
+pytest==7.4.4
+pytest-asyncio==0.23.3
+httpx==0.26.0
