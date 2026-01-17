@@ -39,7 +39,8 @@ def load_data_from_csv(csv_path: str) -> tuple:
         'temperature',
         'pression_arterielle_systolique',
         'pression_arterielle_diastolique',
-        'frequence_foetale'
+        'frequence_foetale',
+        'glycemie'
     ]
     
     X = df[feature_columns].values
@@ -91,7 +92,8 @@ def generate_synthetic_data(n_samples: int = 3000) -> tuple:
             np.random.normal(37.0, 0.3),  # température: 36.7-37.3°C
             np.random.normal(115, 10),    # PA systolique: 105-125
             np.random.normal(75, 8),      # PA diastolique: 67-83
-            np.random.normal(140, 10)     # fréquence fœtale: 130-150
+            np.random.normal(140, 10),    # fréquence fœtale: 130-150
+            np.random.normal(5.0, 0.8)    # glycémie normale (4.2-5.8)
         ])
         labels.append(0)
     
@@ -108,11 +110,12 @@ def generate_synthetic_data(n_samples: int = 3000) -> tuple:
             np.random.normal(37.1, 0.3),  # température normale
             np.random.normal(155, 15),    # PA systolique élevée: 140-170
             np.random.normal(100, 10),    # PA diastolique élevée: 90-110
-            np.random.normal(145, 12)     # fréquence fœtale normale/élevée
+            np.random.normal(145, 12),    # fréquence fœtale normale/élevée
+            np.random.normal(5.2, 1.0)    # glycémie normale/haute
         ])
         labels.append(1)
     
-    # Classe 2: Diabète gestationnel (surpoids + âge > 30)
+    # Classe 2: Diabète gestationnel (surpoids + âge > 30 + GLYCÉMIE ÉLEVÉE)
     for _ in range(samples_per_class):
         data.append([
             np.random.randint(30, 45),    # âge > 30 ans facteur de risque
@@ -120,7 +123,8 @@ def generate_synthetic_data(n_samples: int = 3000) -> tuple:
             np.random.normal(37.0, 0.3),  # température normale
             np.random.normal(125, 12),    # PA légèrement élevée
             np.random.normal(82, 10),     # PA diastolique normale/élevée
-            np.random.normal(142, 10)     # fréquence fœtale normale
+            np.random.normal(142, 10),    # fréquence fœtale normale
+            np.random.normal(9.5, 2.0)    # GLYCÉMIE ÉLEVÉE (> 7.5)
         ])
         labels.append(2)
     
@@ -132,7 +136,8 @@ def generate_synthetic_data(n_samples: int = 3000) -> tuple:
             np.random.normal(38.5, 0.5),  # température élevée: 38-39°C
             np.random.normal(118, 12),    # PA normale/légèrement élevée
             np.random.normal(78, 10),     # PA diastolique normale
-            np.random.normal(165, 15)     # fréquence fœtale élevée (réaction)
+            np.random.normal(165, 15),    # fréquence fœtale élevée (réaction)
+            np.random.normal(5.5, 1.2)    # glycémie parfois perturbée infection
         ])
         labels.append(3)
     
@@ -156,7 +161,8 @@ def generate_synthetic_data(n_samples: int = 3000) -> tuple:
             np.random.normal(37.0, 0.3),  # température normale
             np.random.normal(115, 12),    # PA normale
             np.random.normal(75, 10),     # PA diastolique normale
-            freq                          # fréquence fœtale anormale
+            freq,                         # fréquence fœtale anormale
+            np.random.normal(5.0, 1.0)    # glycémie normale
         ])
         labels.append(4)
     
@@ -173,7 +179,8 @@ def generate_synthetic_data(n_samples: int = 3000) -> tuple:
             np.random.normal(37.3, 0.4),  # température légèrement élevée
             np.random.normal(92, 10),     # PA systolique basse: 82-102
             np.random.normal(60, 8),      # PA diastolique basse: 52-68
-            np.random.normal(160, 15)     # fréquence fœtale élevée
+            np.random.normal(160, 15),    # fréquence fœtale élevée
+            np.random.normal(5.0, 1.0)    # glycémie normale
         ])
         labels.append(5)
     
@@ -202,7 +209,7 @@ def train_model(data_source: str = "csv", save_path: str = "trained_models"):
     
     # Charger ou générer les données
     if data_source == "csv":
-        csv_path = "data/maternal_health_synthetic.csv"
+        csv_path = "data/final_real_dataset.csv"
         if os.path.exists(csv_path):
             X, y = load_data_from_csv(csv_path)
         else:
@@ -291,7 +298,8 @@ def train_model(data_source: str = "csv", save_path: str = "trained_models"):
             "temperature": float(X_test[i, 2]),
             "pression_arterielle_systolique": int(X_test[i, 3]),
             "pression_arterielle_diastolique": int(X_test[i, 4]),
-            "frequence_foetale": int(X_test[i, 5])
+            "frequence_foetale": int(X_test[i, 5]),
+            "glycemie": float(X_test[i, 6])
         }
         
         predicted_class, confidence, _ = model_wrapper.predict(test_params)

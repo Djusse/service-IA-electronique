@@ -19,7 +19,9 @@ class ClinicalRulesEngine:
         "temperature": (36.5, 37.5),
         "pression_arterielle_systolique": (90, 140),
         "pression_arterielle_diastolique": (60, 90),
-        "frequence_foetale": (110, 160)
+        "pression_arterielle_diastolique": (60, 90),
+        "frequence_foetale": (110, 160),
+        "glycemie": (4.0, 7.0)  # mmol/L
     }
     
     def __init__(self):
@@ -44,10 +46,11 @@ class ClinicalRulesEngine:
             },
             "diabete_gestationnel": {
                 "conditions": [
+                    lambda p: p.get("glycemie", 0) > 7.0,  # Glycémie élevée > 7.0 mmol/L
                     lambda p: p["poids_patient"] > 90,
-                    lambda p: p["age_patient"] > 35,  # Risque accru après 35 ans
+                    lambda p: p["age_patient"] > 35,
                 ],
-                "description": "Surpoids important ou âge maternel > 35 ans"
+                "description": "Hyperglycémie (> 7.0 mmol/L) ou combinaison surpoids/âge"
             },
             "infection": {
                 "conditions": [
@@ -255,6 +258,28 @@ class ClinicalRulesEngine:
                 "description": "Hypertension sévère - Prise en charge urgente requise",
                 "priorite": "haute"
             })
+        
+        # Recommandations basées sur la glycémie
+        glycemie = parametres.get("glycemie", 5.0)
+        if glycemie > 7.0:
+            recommendations.append({
+                "categorie": "Urgence",
+                "description": f"Hyperglycémie détectée ({glycemie} mmol/L) - Consultation diabétologue requise",
+                "priorite": "haute"
+            })
+            recommendations.append({
+                "categorie": "Nutrition",
+                "description": "Régime pauvre en sucres immédiat en attendant consultation",
+                "priorite": "haute"
+            })
+        elif glycemie < 3.5:
+            recommendations.append({
+                "categorie": "Urgence",
+                "description": f"Hypoglycémie détectée ({glycemie} mmol/L) - Resucrage immédiat nécessaire",
+                "priorite": "haute"
+            })
+        
+
         
         # Recommandations basées sur l'âge maternel
         age = parametres.get("age_patient", 25)

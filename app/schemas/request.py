@@ -13,6 +13,7 @@ class ParametresMedicaux(BaseModel):
     pression_arterielle_systolique: int = Field(..., ge=40, le=300, description="PA systolique en mmHg")
     pression_arterielle_diastolique: int = Field(..., ge=20, le=200, description="PA diastolique en mmHg")
     frequence_foetale: int = Field(..., ge=50, le=220, description="Fréquence cardiaque fœtale en bpm")
+    glycemie: float = Field(..., ge=0, le=30, description="Glycémie en mmol/L")
     
     class Config:
         json_schema_extra = {
@@ -22,7 +23,8 @@ class ParametresMedicaux(BaseModel):
                 "temperature": 37.1,
                 "pression_arterielle_systolique": 118,
                 "pression_arterielle_diastolique": 75,
-                "frequence_foetale": 145
+                "frequence_foetale": 145,
+                "glycemie": 5.5
             }
         }
 

@@ -15,11 +15,13 @@ class SHAPExplainer:
     """
     
     FEATURE_NAMES = [
+        "age_patient",
         "poids_patient",
         "temperature",
         "pression_arterielle_systolique",
         "pression_arterielle_diastolique",
-        "frequence_foetale"
+        "frequence_foetale",
+        "glycemie"
     ]
     
     def __init__(self, model, background_data: np.ndarray = None):
@@ -35,15 +37,15 @@ class SHAPExplainer:
         
         # Créer des données de fond si non fournies (valeurs moyennes normales)
         if background_data is None:
-            # Valeurs moyennes pour une grossesse normale
+            # Valeurs moyennes pour une grossesse normale (7 features)
             background_data = np.array([
-                [68.0, 37.0, 120, 80, 140],  # Normal
-                [70.0, 36.8, 115, 75, 145],  # Normal variant
-                [65.0, 37.2, 118, 78, 142],  # Normal variant
+                [28.0, 68.0, 37.0, 120, 80, 140, 5.0],  # Normal
+                [30.0, 70.0, 36.8, 115, 75, 145, 4.8],  # Normal variant
+                [25.0, 65.0, 37.2, 118, 78, 142, 5.2],  # Normal variant
             ])
         
         # Reshape pour le modèle CNN
-        background_data = background_data.reshape(-1, 5, 1)
+        background_data = background_data.reshape(-1, 7, 1)
         
         try:
             # Utiliser DeepExplainer pour les réseaux de neurones
@@ -55,11 +57,11 @@ class SHAPExplainer:
             
             # Fallback: KernelExplainer (plus lent mais fonctionne toujours)
             def model_predict(x):
-                return model.predict(x.reshape(-1, 5, 1), verbose=0)
+                return model.predict(x.reshape(-1, 7, 1), verbose=0)
             
             self.explainer = shap.KernelExplainer(
                 model_predict,
-                background_data.reshape(-1, 5)
+                background_data.reshape(-1, 7)
             )
     
     def explain_prediction(
@@ -83,17 +85,19 @@ class SHAPExplainer:
         
         # Préparer l'entrée
         features = np.array([
+            parametres["age_patient"],
             parametres["poids_patient"],
             parametres["temperature"],
             parametres["pression_arterielle_systolique"],
             parametres["pression_arterielle_diastolique"],
-            parametres["frequence_foetale"]
+            parametres["frequence_foetale"],
+            parametres.get("glycemie", 5.0)
         ])
         
         try:
             # Calculer les SHAP values
             if isinstance(self.explainer, shap.DeepExplainer):
-                features_reshaped = features.reshape(1, 5, 1)
+                features_reshaped = features.reshape(1, 7, 1)
                 shap_values = self.explainer.shap_values(features_reshaped)
                 
                 # shap_values est une liste (une par classe)
@@ -143,11 +147,13 @@ class SHAPExplainer:
         
         # Valeurs normales de référence
         normal_ranges = {
+            "age_patient": (18, 40),
             "poids_patient": (50, 90),
             "temperature": (36.5, 37.5),
             "pression_arterielle_systolique": (90, 140),
             "pression_arterielle_diastolique": (60, 90),
-            "frequence_foetale": (110, 160)
+            "frequence_foetale": (110, 160),
+            "glycemie": (4.0, 6.5)
         }
         
         parametres_influents = []

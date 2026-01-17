@@ -41,7 +41,8 @@ class PregnancyCNNModel:
         "temperature",
         "pression_arterielle_systolique",
         "pression_arterielle_diastolique",
-        "frequence_foetale"
+        "frequence_foetale",
+        "glycemie"
     ]
     
     def __init__(self, model_path: str = None, scaler_path: str = None):
@@ -63,7 +64,7 @@ class PregnancyCNNModel:
             logger.warning("Aucun modèle trouvé, création d'un nouveau modèle")
             self.build_model()
     
-    def build_model(self, input_shape: Tuple[int, int] = (6, 1)) -> None:
+    def build_model(self, input_shape: Tuple[int, int] = (7, 1)) -> None:
         """
         Construit l'architecture du CNN 1D
         
@@ -124,7 +125,8 @@ class PregnancyCNNModel:
             parametres["temperature"],
             parametres["pression_arterielle_systolique"],
             parametres["pression_arterielle_diastolique"],
-            parametres["frequence_foetale"]
+            parametres["frequence_foetale"],
+            parametres.get("glycemie", 5.0)  # Valeur par défaut si absente (5.0 mmol/L = normal)
         ]).reshape(1, -1)
         
         # Normaliser si scaler disponible
@@ -132,7 +134,7 @@ class PregnancyCNNModel:
             features = self.scaler.transform(features)
         
         # Reshape pour CNN 1D: (batch, timesteps, features)
-        features = features.reshape(1, 6, 1)
+        features = features.reshape(1, 7, 1)
         
         return features
     
