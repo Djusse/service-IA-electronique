@@ -1,43 +1,66 @@
-# AI Diagnostic Service
+# 🚀 AI Service MaterniCare - Guide de Compilation et d'Installation
 
-Service d'IA explicable pour le diagnostic médical de grossesse.
+Ce module fournit un service d'IA explicable pour le diagnostic médical de grossesse, intégré à l'application MaterniCare. Il est basé sur **FastAPI**, **TensorFlow** et **SHAP**.
 
-## 🚀 Démarrage rapide
+---
 
-### Installation
+## 🛠️ Guide d'Installation Rapide
+
+### 1. Prérequis
+
+- **Python 3.9+**
+- **pip** (gestionnaire de paquets Python)
+- **Virtualenv** (recommandé)
+
+### 2. Installation de l'Environnement
+
+1. Clonez le projet et accédez au dossier :
+
+   ```bash
+   cd ai-service
+   ```
+
+2. Créez un environnement virtuel :
+
+   ```bash
+   python -m venv venv
+   ```
+
+3. Activez l'environnement :
+   - **Linux/macOS** : `source venv/bin/activate`
+   - **Windows** : `venv\Scripts\activate`
+4. Installez les dépendances :
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+### 3. Configuration
+
+Copiez le fichier d'exemple et configurez vos variables (port, chemins des modèles) :
 
 ```bash
-# Créer un environnement virtuel
-python -m venv venv
-source venv/bin/activate  # Linux/Mac
-# ou
-venv\Scripts\activate  # Windows
-
-# Installer les dépendances
-pip install -r requirements.txt
-
-# Copier le fichier de configuration
 cp .env.example .env
 ```
 
-### Lancement du service
+### 4. Lancement du Service
+
+Lancer le serveur en mode développement (auto-reload) :
 
 ```bash
-# Mode développement
 python -m uvicorn app.main:app --reload --port 5000
-
-# Ou directement
-python app/main.py
 ```
 
-Le service sera accessible sur `http://localhost:5000`
+Le service sera accessible sur `http://localhost:5000`.
 
-### Documentation API
+### 5. Documentation API
 
-Une fois le service lancé, accédez à :
+Une fois lancé, accédez à la documentation interactive :
 
-- Swagger UI : `http://localhost:5000/docs`
-- ReDoc : `http://localhost:5000/redoc`
+- **Swagger UI** : [http://localhost:5000/docs](http://localhost:5000/docs)
+- **ReDoc** : [http://localhost:5000/redoc](http://localhost:5000/redoc)
+
+---
 
 ## 📊 Endpoints principaux
 
